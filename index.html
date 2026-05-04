@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>台水 模擬案例討論區</title>
+<style>
+:root {
+  --primary: #0c5aa6;
+  --primary-dark: #083d72;
+  --primary-light: #1a7bd4;
+  --accent: #0097a7;
+  --bg: #f0f4f8;
+  --card: #ffffff;
+  --text: #1e293b;
+  --text-light: #64748b;
+  --border: #cbd5e1;
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --disabled: #94a3b8;
+  --shadow: 0 4px 16px rgba(0,0,0,0.10);
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Microsoft JhengHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── PAGES & TRANSITIONS ── */
+.page {
+  display: none;
+  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--bg);
+  will-change: transform, opacity;
+}
+.page.active {
+  display: block;
+  position: relative;
+  inset: auto;
+}
+
+/* Slide-in from right (forward navigation) */
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(60px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+/* Slide-in from left (back navigation) */
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-60px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+/* Fade up (entry → main) */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.page.anim-forward  { animation: slide-in-right .32s cubic-bezier(.25,.8,.25,1) both; }
+.page.anim-backward { animation: slide-in-left  .28s cubic-bezier(.25,.8,.25,1) both; }
+.page.anim-entry    { animation: fade-up         .35s cubic-bezier(.25,.8,.25,1) both; }
+
+/* Entry page is full-viewport flex even in active state */
+#entry-page.active {
+  display: flex;
+  position: relative;
+  inset: auto;
+}
+
+/* ── ENTRY PAGE ── */
+#entry-page {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 100vh; padding: 24px;
+  background: linear-gradient(145deg, #0c5aa6 0%, #0097a7 100%);
+}
+
+.entry-logo {
+  margin-bottom: 8px;
+}
+.entry-logo svg { width: 64px; height: 64px; }
+
+.entry-title {
+  color: #fff;
+  font-size: clamp(20px, 5vw, 28px);
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+.entry-subtitle {
+  color: rgba(255,255,255,0.8);
+  font-size: 15px;
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.entry-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.entry-card {
+  background: rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  cursor: pointer;
+  transition: all .22s ease;
+  display: flex; align-items: center; gap: 16px;
+  backdrop-filter: blur(8px);
+}
+.entry-card:active, .entry-card:hover { background: rgba(255,255,255,0.28); transform: scale(1.02); }
+
+.entry-card-icon {
+  width: 52px; height: 52px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px; flex-shrink: 0;
+}
+.teacher .entry-card-icon { background: rgba(255,215,0,0.25); }
+.student .entry-card-icon { background: rgba(255,255,255,0.2); }
+
+.entry-card-text { flex: 1; }
+.entry-card-label {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.entry-card-desc {
+  color: rgba(255,255,255,0.75);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.entry-card-arrow { color: rgba(255,255,255,0.6); font-size: 20px; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 999;
+  align-items: center; justify-content: center;
+  padding: 24px;
+}
+.modal-overlay.show { display: flex; }
+
+.modal-box {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  width: 100%; max-width: 340px;
+  animation: modal-in .2s ease;
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.modal-desc { color: var(--text-light); font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
+
+.modal-input {
+  width: 100%;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 18px;
+  letter-spacing: 6px;
+  text-align: center;
+  outline: none;
+  transition: border-color .15s;
+  font-family: monospace;
+}
+.modal-input:focus { border-color: var(--primary); }
+.modal-error { color: var(--danger); font-size: 13px; margin-top: 8px; display: none; }
+.modal-error.show { display: block; }
+
+.modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+.btn {
+  flex: 1; padding: 12px; border-radius: 10px;
+  border: none; cursor: pointer; font-size: 15px;
+  font-weight: 600; transition: all .15s;
+  font-family: inherit;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:active { background: var(--primary-dark); }
+.btn-ghost { background: #f1f5f9; color: var(--text-light); }
+.btn-ghost:active { background: #e2e8f0; }
+
+/* ── HEADER ── */
+.app-header {
+  background: var(--primary);
+  color: #fff;
+  padding: 0;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.header-inner {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  max-width: 800px; margin: 0 auto;
+}
+.header-back {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.18);
+  border-radius: 50%;
+  cursor: pointer; flex-shrink: 0;
+  font-size: 20px;
+  transition: background .15s;
+}
+.header-back:active { background: rgba(255,255,255,0.32); }
+.header-texts { flex: 1; min-width: 0; }
+.header-title { font-size: 16px; font-weight: 700; }
+.header-sub { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+.header-badge {
+  background: rgba(255,255,255,0.2);
+  border-radius: 20px; padding: 4px 10px;
+  font-size: 12px; font-weight: 600; flex-shrink: 0;
+}
+.badge-teacher { background: rgba(167,139,250,0.45); border: 1px solid rgba(167,139,250,0.6); }
+
+/* ── MAIN PAGE ── */
+#main-page .header-inner { padding: 16px; }
+.main-content { padding: 20px 16px; max-width: 800px; margin: 0 auto; }
+
+.section-label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 700;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 24px 0 12px;
+}
+.section-label:first-child { margin-top: 0; }
+.section-label::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+.topic-section { margin-bottom: 4px; }
+.topic-title {
+  font-size: 13px;
+  color: var(--text-light);
+  font-weight: 600;
+  padding: 10px 4px 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.topic-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block;
+}
+
+.q-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.q-btn {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 8px;
+  cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 6px;
+  transition: all .18s ease;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  text-align: center;
+}
+.q-btn:active { transform: scale(.95); box-shadow: none; }
+.q-btn.visited { border-color: #a5b4fc; background: #f5f3ff; }
+
+.q-num {
+  font-size: 15px; font-weight: 800;
+  color: var(--primary);
+}
+.q-tag {
+  font-size: 10px;
+  color: var(--text-light);
+  line-height: 1.2;
+}
+
+/* Category colors */
+.cat-pc .q-num { color: #2563eb; }
+.cat-pc { border-color: #bfdbfe; }
+.cat-pc:hover, .cat-pc:active { background: #eff6ff; border-color: #93c5fd; }
+
+.cat-pe .q-num { color: #7c3aed; }
+.cat-pe { border-color: #ddd6fe; }
+.cat-pe:hover, .cat-pe:active { background: #f5f3ff; border-color: #c4b5fd; }
+
+.cat-pp .q-num { color: #0891b2; }
+.cat-pp { border-color: #a5f3fc; }
+.cat-pp:hover, .cat-pp:active { background: #ecfeff; border-color: #67e8f9; }
+
+.cat-pg .q-num { color: #15803d; }
+.cat-pg { border-color: #bbf7d0; }
+.cat-pg:hover, .cat-pg:active { background: #f0fdf4; border-color: #86efac; }
+
+.cat-wer .q-num { color: #b45309; }
+.cat-wer { border-color: #fed7aa; }
+.cat-wer:hover, .cat-wer:active { background: #fff7ed; border-color: #fdba74; }
+
+.cat-wei .q-num { color: #be185d; }
+.cat-wei { border-color: #fbcfe8; }
+.cat-wei:hover, .cat-wei:active { background: #fdf2f8; border-color: #f9a8d4; }
+
+.cat-wec .q-num { color: #b91c1c; }
+.cat-wec { border-color: #fecaca; }
+.cat-wec:hover, .cat-wec:active { background: #fff5f5; border-color: #fca5a5; }
+
+.cat-wew .q-num { color: #6d28d9; }
+.cat-wew { border-color: #ddd6fe; }
+.cat-wew:hover, .cat-wew:active { background: #f5f3ff; border-color: #c4b5fd; }
+
+.cat-wep .q-num { color: #0369a1; }
+.cat-wep { border-color: #bae6fd; }
+.cat-wep:hover, .cat-wep:active { background: #f0f9ff; border-color: #7dd3fc; }
+
+/* ── PASSWORD MODAL for questions ── */
+#pw-modal .modal-desc { font-size: 14px; }
+
+/* ── QUESTION PAGE ── */
+.q-content { padding: 20px 16px; max-width: 800px; margin: 0 auto; }
+
+.q-meta {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.q-chip {
+  font-size: 12px; font-weight: 600;
+  padding: 4px 10px; border-radius: 20px;
+  border: 1.5px solid;
+}
+.chip-main { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+.chip-topic { border-color: var(--accent); color: var(--accent); background: #e0f7fa; }
+
+.q-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+
+.q-case-title {
+  font-size: 17px; font-weight: 800;
+  color: var(--primary-dark);
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #e8f0fe;
+}
+
+.q-body {
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--text);
+}
+
+.discuss-prompt {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #fbbf24;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+.discuss-icon { font-size: 24px; margin-bottom: 8px; }
+.discuss-title { font-size: 16px; font-weight: 700; color: #92400e; margin-bottom: 6px; }
+.discuss-text { font-size: 14px; color: #78350f; line-height: 1.6; }
+
+/* Deep Discussion Button */
+.deep-btn-wrap { text-align: center; margin-bottom: 24px; }
+.deep-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  color: #fff;
+  border: none; border-radius: 14px;
+  padding: 16px 28px;
+  font-size: 17px; font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(12,90,166,0.35);
+  transition: all .2s ease;
+  font-family: inherit;
+  min-width: 220px; justify-content: center;
+}
+.deep-btn:active:not(:disabled) { transform: scale(.96); box-shadow: 0 2px 8px rgba(12,90,166,0.25); }
+.deep-btn:disabled {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: .7;
+}
+.timer-wrap {
+  font-size: 13px;
+  color: var(--text-light);
+  margin-top: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.timer-bar {
+  width: 140px; height: 4px;
+  background: #e2e8f0; border-radius: 2px;
+  overflow: hidden;
+}
+.timer-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 2px;
+  transition: width .5s linear;
+}
+
+/* ── DEEP DISCUSSION PANEL ── */
+.deep-panel {
+  display: none;
+  animation: fade-in .3s ease;
+}
+.deep-panel.show { display: block; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.deep-intro {
+  background: linear-gradient(135deg, #1e3a5f 0%, #0c5aa6 100%);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+  color: #fff;
+}
+.deep-intro-title {
+  font-size: 18px; font-weight: 800;
+  margin-bottom: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.deep-intro-sub { font-size: 13px; opacity: .8; }
+
+.deep-section {
+  background: var(--card);
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.deep-section-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 18px;
+  cursor: pointer;
+  user-select: none;
+  transition: background .15s;
+}
+.deep-section-header:active { background: #f8fafc; }
+
+.deep-section-icon {
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.icon-empathy { background: #fde68a; }
+.icon-consequence { background: #fecaca; }
+.icon-prevention { background: #bbf7d0; }
+
+.deep-section-label { flex: 1; }
+.deep-section-name {
+  font-size: 15px; font-weight: 700;
+  color: var(--text);
+}
+.deep-section-en {
+  font-size: 11px; color: var(--text-light);
+  margin-top: 2px;
+}
+.deep-section-arrow {
+  font-size: 18px; color: var(--text-light);
+  transition: transform .2s;
+}
+.deep-section.open .deep-section-arrow { transform: rotate(90deg); }
+
+.deep-section-body {
+  display: none;
+  padding: 0 18px 18px;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 14px;
+}
+.deep-section.open .deep-section-body { display: block; }
+
+.deep-q-item {
+  display: flex; gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.deep-q-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+
+.deep-q-num {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800;
+  flex-shrink: 0; margin-top: 1px;
+}
+.sec-1 .deep-q-num { background: #fef3c7; color: #92400e; }
+.sec-2 .deep-q-num { background: #fee2e2; color: #991b1b; }
+.sec-3 .deep-q-num { background: #dcfce7; color: #166534; }
+
+.deep-q-text {
+  font-size: 15px; line-height: 1.7;
+  color: var(--text);
+}
+
+.no-deep {
+  background: #f8fafc;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-light);
+}
+.no-deep-icon { font-size: 36px; margin-bottom: 10px; }
+.no-deep-text { font-size: 14px; }
+
+/* ── SCROLL TOP ── */
+.scroll-top {
+  position: fixed; bottom: 24px; right: 16px;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s;
+  border: none;
+}
+.scroll-top.visible { opacity: 1; pointer-events: auto; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 400px) {
+  .q-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .q-btn { padding: 12px 6px; }
+}
+@media (min-width: 600px) {
+  .q-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .entry-cards { flex-direction: row; max-width: 600px; }
+  .entry-card { flex-direction: column; align-items: center; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     ENTRY PAGE
+════════════════════════════════════════ -->
+<div id="entry-page" class="page active">
+  <div class="entry-logo">
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="32" cy="32" r="30" fill="rgba(255,255,255,0.2)" stroke="rgba(255,255,255,0.5)" stroke-width="2"/>
+      <path d="M32 14 C28 22, 18 26, 18 35 C18 43, 24.5 48, 32 48 C39.5 48, 46 43, 46 35 C46 26, 36 22, 32 14Z" fill="rgba(255,255,255,0.9)"/>
+      <path d="M32 22 C30 27, 24 30, 24 36 C24 40, 27.6 44, 32 44 C36.4 44, 40 40, 40 36 C40 30, 34 27, 32 22Z" fill="rgba(0,151,167,0.7)"/>
+    </svg>
+  </div>
+
+  <h1 class="entry-title">台水人際關係與<br>職場倫理課程</h1>
+  <p class="entry-subtitle">模擬案例討論區</p>
+
+  <div class="entry-cards">
+    <div class="entry-card teacher" onclick="enterTeacher()">
+      <div class="entry-card-icon">👨‍🏫</div>
+      <div class="entry-card-text">
+        <div class="entry-card-label">教師版</div>
+        <div class="entry-card-desc">即時查看深度討論題綱，無需等待</div>
+      </div>
+      <div class="entry-card-arrow">›</div>
+    </div>
+    <div class="entry-card student" onclick="enterStudent()">
+      <div class="entry-card-icon">👥</div>
+      <div class="entry-card-text">
+        <div class="entry-card-label">學員版</div>
+        <div class="entry-card-desc">閱讀題目、討論後解鎖深度問題</div>
+      </div>
+      <div class="entry-card-arrow">›</div>
+    </div>
+  </div>
+</div>
+
+<!-- Teacher Password Modal -->
+<div class="modal-overlay" id="teacher-modal">
+  <div class="modal-box">
+    <div class="modal-title">👨‍🏫 教師驗證</div>
+    <div class="modal-desc">請輸入教師密碼以進入教師版<br><span style="font-size:12px;color:#94a3b8">進入後查看各題無需再次輸入密碼</span></div>
+    <input class="modal-input" type="password" id="teacher-pw-input"
+           maxlength="6" placeholder="●●●●"
+           onkeydown="if(event.key==='Enter') checkTeacherPw()">
+    <div class="modal-error" id="teacher-pw-error">密碼錯誤，請再試一次</div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closeTeacherModal()">取消</button>
+      <button class="btn btn-primary" onclick="checkTeacherPw()">確認進入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     MAIN PAGE (Question List)
+════════════════════════════════════════ -->
+<div id="main-page" class="page">
+  <div class="app-header">
+    <div class="header-inner">
+      <div class="header-texts">
+        <div class="header-title">台水 模擬案例討論區</div>
+        <div class="header-sub">點選題號抽籤，輸入密碼查看題目</div>
+      </div>
+      <div class="header-badge" id="main-badge"></div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <!-- 人際關係 -->
+    <div class="section-label">🤝 人際關係</div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#2563eb"></span>溝通與協作
+      </div>
+      <div class="q-grid" id="grid-pc"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#7c3aed"></span>情緒管理
+      </div>
+      <div class="q-grid" id="grid-pe"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#0891b2"></span>權力與距離
+      </div>
+      <div class="q-grid" id="grid-pp"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#15803d"></span>世代與文化差異
+      </div>
+      <div class="q-grid" id="grid-pg"></div>
+    </div>
+
+    <!-- 職場倫理 -->
+    <div class="section-label">⚖️ 職場倫理</div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#b45309"></span>制度遵守
+      </div>
+      <div class="q-grid" id="grid-wer"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#be185d"></span>誠信與紀律
+      </div>
+      <div class="q-grid" id="grid-wei"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#b91c1c"></span>利益衝突
+      </div>
+      <div class="q-grid" id="grid-wec"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#6d28d9"></span>舉發與揭弊
+      </div>
+      <div class="q-grid" id="grid-wew"></div>
+    </div>
+
+    <div class="topic-section">
+      <div class="topic-title">
+        <span class="topic-dot" style="background:#0369a1"></span>公眾服務責任
+      </div>
+      <div class="q-grid" id="grid-wep"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Question Password Modal -->
+<div class="modal-overlay" id="pw-modal">
+  <div class="modal-box">
+    <div class="modal-title" id="pw-modal-title">🔑 輸入密碼</div>
+    <div class="modal-desc">請輸入本題目的查看密碼</div>
+    <input class="modal-input" type="text" id="q-pw-input"
+           maxlength="6" placeholder="PE000"
+           autocomplete="off"
+           oninput="this.value = this.value.toUpperCase()"
+           onkeydown="if(event.key==='Enter') checkQPw()">
+    <div class="modal-error" id="q-pw-error">密碼不正確，請再試一次</div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closePwModal()">取消</button>
+      <button class="btn btn-primary" onclick="checkQPw()">進入題目</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     QUESTION PAGE
+════════════════════════════════════════ -->
+<div id="question-page" class="page">
+  <div class="app-header">
+    <div class="header-inner">
+      <div class="header-back" onclick="goBack()">←</div>
+      <div class="header-texts">
+        <div class="header-title" id="q-header-num"></div>
+        <div class="header-sub" id="q-header-topic"></div>
+      </div>
+      <div class="header-badge" id="q-badge"></div>
+    </div>
+  </div>
+
+  <div class="q-content">
+    <div class="q-meta">
+      <span class="q-chip chip-main" id="q-chip-main"></span>
+      <span class="q-chip chip-topic" id="q-chip-topic"></span>
+    </div>
+
+    <div class="q-card">
+      <div class="q-case-title" id="q-case-title"></div>
+      <div class="q-body" id="q-body"></div>
+    </div>
+
+    <div class="discuss-prompt">
+      <div class="discuss-icon">💬</div>
+      <div class="discuss-title">閱讀完題目後，你有什麼想法？</div>
+      <div class="discuss-text">請與夥伴分享你的觀察與感受，思考不同角色的立場與選擇，並討論你們認為最好的應對方式。</div>
+    </div>
+
+    <!-- Deep Discussion Button -->
+    <div class="deep-btn-wrap">
+      <button class="deep-btn" id="deep-btn" onclick="revealDeep()" disabled>
+        <span>🔍</span>
+        <span id="deep-btn-text">深度討論題綱</span>
+      </button>
+      <div class="timer-wrap" id="timer-wrap">
+        <span id="timer-text">解鎖倒數</span>
+        <div class="timer-bar"><div class="timer-fill" id="timer-fill" style="width:100%"></div></div>
+        <span id="timer-num">3:00</span>
+      </div>
+    </div>
+
+    <!-- Deep Discussion Panel -->
+    <div class="deep-panel" id="deep-panel"></div>
+  </div>
+</div>
+
+<button class="scroll-top" id="scroll-top-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+// ════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════
+const TEACHER_PW = '0430';
+const WAIT_SECONDS = 180; // 3 minutes
+
+const QUESTIONS = [
+  // ── 人際關係：溝通與協作 ──
+  {
+    抽籤: 'PC01', 密碼: 'PE001', 大主軸: '人際關係', 議題: '溝通與協作', 題號: 1,
+    標題: '陳致遠：修繕延遲與跨單位僵局',
+    內文: '陳致遠負責工程進度的追蹤，發現某項修繕作業延遲。當他致電客服單位詢問民眾聯絡紀錄時，對方語帶不耐地說：「那是你們現場的事，問我幹嘛？」致遠當下有些不悅，但又怕激化部門關係。他該強勢澄清責任，還是暫時低調再私下處理？',
+    深度: {
+      同理: [
+        '如果您是致遠，面對客服「踢皮球」式的不耐語氣，您當下最強烈的情緒是什麼？',
+        '您認為客服人員之所以語氣不佳，背後最在意的「核心利益」是什麼？（例如：業務量過載、權責劃分模糊、或缺乏對現場作業的了解？）'
+      ],
+      後果: [
+        '若採取「強勢澄清責任」，短期內能釐清對錯，但長期而言對跨部門協作效率有何影響？',
+        '若這類「推諉文化」被民眾察覺（例如：民眾電話被轉來轉去），對台水的「公共服務形象」會造成什麼致命傷害？'
+      ],
+      防範: [
+        '除了溝通技巧，我們能建立什麼樣的「異常處理標準資訊共享平台」或「跨單位聯繫規約」，讓資訊流轉不再依賴個人情緒？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PC02', 密碼: 'PE002', 大主軸: '人際關係', 議題: '溝通與協作', 題號: 2,
+    標題: '張庭瑜：效率至上與職場所長',
+    內文: '張庭瑜在晨會時提出改善流程的建議，語氣直接且快速，未察覺已打斷主管三次發言。事後同事私下提醒她「太衝」，而主管回應也顯得冷淡。她一方面認為自己出發點是為了效率，另一方面也擔心影響未來表現評估。',
+    深度: {
+      同理: [
+        '在會議現場，庭瑜的「效率初衷」與主管的「會議尊嚴」哪一個在職場倫理中更具優先性？為什麼？',
+        '如果您是提醒庭瑜的同事，您是出於對她的關心，還是擔心團隊氣氛被破壞？'
+      ],
+      後果: [
+        '如果庭瑜堅持「我沒錯、我是為了公司好」，她在團隊中可能會面臨什麼樣的「隱形危機」？',
+        '「效率」與「職場階層尊重」的失衡，長期如何影響一個部門的決策品質？'
+      ],
+      防範: [
+        '團隊應建立什麼樣的「提案溝通默契」（例如：會前溝通機制、匿名提案箱或特定的意見發表時段），來兼顧新進同仁的創意與會議的和諧？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PC03', 密碼: 'PE003', 大主軸: '人際關係', 議題: '溝通與協作', 題號: 3,
+    標題: '蔡宗翰：主管簡報錯誤的代罪羔羊',
+    內文: '蔡宗翰接獲現場查修回報資料，轉交給主管用於簡報製作。不料簡報資料有誤，主管當場在會議中質問：「你怎麼沒查清楚就交出來？」他知道錯誤來自現場同仁，但若現在澄清，可能讓對方難堪。',
+    深度: {
+      同理: [
+        '當主管在眾人面前質問宗翰時，如果你是宗翰，你最強烈的情緒是「委屈」還是「尷尬」？',
+        '若您是那位出錯的「現場同仁」，看到宗翰幫您背鍋，您會心存感激還是覺得這是他的專業疏失？'
+      ],
+      後果: [
+        '若宗翰選擇「代背黑鍋」，這是否會助長現場同仁未來更草率繳交資料的「破窗效應」？',
+        '這件事如果處理不當導致主管對數據失去信任，對未來決策的「準確性」風險為何？'
+      ],
+      防範: [
+        '在重要資料呈報前，應如何設計「二階段核對 SOP」（例如：製表人與核對人簽章制），以制度力量分擔並界定責任風險？'
+      ]
+    }
+  },
+
+  // ── 人際關係：情緒管理 ──
+  {
+    抽籤: 'PE01', 密碼: 'PE004', 大主軸: '人際關係', 議題: '情緒管理', 題號: 1,
+    標題: '林慧如：現場巡查與民眾互嗆',
+    內文: '林慧如在現場巡查時遇到民眾激烈抱怨停水處理不公，她情緒也被帶動，回應語氣略帶批評：「那你早點修好你家的管線就不會這樣了！」民眾當場反嗆並錄音投訴。事後她非常懊悔，但事情已經鬧大。',
+    深度: {
+      同理: [
+        '如果您是慧如，在烈日下執行公務卻被無理謾罵，您覺得最讓您「斷線」的關鍵點會是什麼？',
+        '在回嗆的那一瞬間，您認為慧如內心是在追求「公平（覺得對方也有錯）」還是單純的「自我防衛」？'
+      ],
+      後果: [
+        '這段「回嗆錄音」若被上傳至爆料公社或新聞媒體，對台水第一線同仁的「專業形象」會造成什麼樣的標籤化影響？',
+        '除了慧如個人被記過，公司後續需要投入多少行政成本（如道歉、說明會、公關應對）來平息這 10 秒鐘的失控？'
+      ],
+      防範: [
+        '公司是否應建立「高壓現場撤離機制」？例如：當雙方情緒已無法溝通時，應如何優雅且合法地結束對話？',
+        '對於第一線巡查同仁，我們能提供什麼樣的「情緒緩衝語句」SOP（例如：先認同情緒、再說明事實），以防本能反應蓋過專業判斷？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PE02', 密碼: 'PE005', 大主軸: '人際關係', 議題: '情緒管理', 題號: 2,
+    標題: '沈冠銘：茶水間的耳語衝突',
+    內文: '沈冠銘因資料整理錯誤被主管提醒，心情低落。結果同事江柏翰在茶水間輕聲嘀咕：「資料這麼亂也交得出去喔？」雖然只是耳語，但他聽見了。他壓抑情緒沒回應，但越想越氣，甚至想直接對嗆回去。',
+    深度: {
+      同理: [
+        '在已經自責的情況下又聽到同儕的「涼言涼語」，這種「被落井下石」的情緒，在職場中通常會引發什麼樣的生理反應（如：心跳加速、無法專注）？',
+        '您認為江柏翰的嘀咕是出於「專業要求的傲慢」，還是單純的「職場碎嘴」？這兩種動機對您的激怒程度有何不同？'
+      ],
+      後果: [
+        '若冠銘選在茶水間直接對嗆，這場衝突對辦公室的「團隊氛圍」會造成什麼樣的長期裂痕？',
+        '「對嗆」後的爽快感消失後，冠銘在主管心目中的評價會是「有正義感」還是「情緒不穩、難以共事」？'
+      ],
+      防範: [
+        '針對「非正式溝通（八卦、耳語）」造成的摩擦，部門是否能建立一種「有話直說」的意見反饋機制（如：定期的內部檢討會）？',
+        '當我們意識到自己處於「情緒高壓期」時，可以建立什麼樣的自我保護機制（如：暫時離開現場、戴上耳機），來阻斷外部的負面資訊？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PE03', 密碼: 'PE006', 大主軸: '人際關係', 議題: '情緒管理', 題號: 3,
+    標題: '黃詩涵：情緒轉移的踢貓效應',
+    內文: '黃詩涵是小組領班，當天因公文流程延誤被處長責備，她情緒極差。回到辦公室時，實習生請教她簡單問題，她不耐地回：「這你自己不會查嗎？」實習生眼眶泛紅，她才驚覺自己失控了。',
+    深度: {
+      同理: [
+        '這種「在上級受氣、對下級發洩」的現象（踢貓效應），如果您是詩涵，您認為這是一種「權力的潛意識發洩」，還是單純的「認知過載」？',
+        '如果您是那位實習生，這句「你自己不會查嗎？」會如何改變您對台水這份工作的認同感？'
+      ],
+      後果: [
+        '這種「情緒下放」的文化若在部門內蔓延，對於新進人才的「留任率」與「傳承意願」會造成什麼隱形損害？',
+        '當詩涵發現自己失控後，若不採取任何補救行動，她在團隊中的「領導威信」會如何慢慢瓦解？'
+      ],
+      防範: [
+        '作為主管職，是否應練習「情緒切換開關」？例如：從長官辦公室出來後，先進行 3 分鐘的「心理卸載」再進入辦公區？',
+        '團隊中是否能建立「黃色警戒」默契？當某位成員剛承受巨大壓力時，同仁間如何互相提醒或給予彼此緩衝的空間？'
+      ]
+    }
+  },
+
+  // ── 人際關係：權力與距離 ──
+  {
+    抽籤: 'PP01', 密碼: 'PE007', 大主軸: '人際關係', 議題: '權力與距離', 題號: 1,
+    標題: '蕭子恩：專業建議與年資天花板',
+    內文: '新進同仁蕭子恩看到現場巡查表單常有遺漏，私下善意建議資深同事可用電子表單簡化流程。沒想到對方回：「你才來幾天就教我怎麼做事？」此後工作氣氛明顯變得僵硬。他開始懷疑是否太逾越。',
+    深度: {
+      同理: [
+        '如果您是子恩，這種「滿腔熱血被澆冷水」的情況下，您覺得最挫折的是建議被拒絕，還是專業能力被否定？',
+        '您認為資深同事反彈的「核心利益」是什麼？是擔心學不會新科技、還是覺得自己的「職場地位」受到了威脅？'
+      ],
+      後果: [
+        '若子恩從此選擇「沈默、按部就班」，這對部門長期的數位轉型與效率提升會造成什麼損失？',
+        '當「年資」成為專業溝通的阻礙時，團隊內部的「心理安全感」會如何惡化？'
+      ],
+      防範: [
+        '除了依賴同仁私下建議，單位是否能建立「定期流程改善提案會」，讓「對事不對人」的優化意見有正式且受尊重的出口？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PP02', 密碼: 'PE008', 大主軸: '人際關係', 議題: '權力與距離', 題號: 2,
+    標題: '王郁翔：升遷後的友誼與特權質疑',
+    內文: '王郁翔剛升任主任，平時與下屬感情好，下班常一起聚餐。有天他給一位常聯絡的員工調整排班，遭其他人質疑：「是不是你們關係比較好才有特權？」他覺得委屈，因為他只是依據能力分配。',
+    深度: {
+      同理: [
+        '如果您是郁翔，在「昔日戰友」與「今日主管」的角色轉換中，您認為維持專業距離最困難的一點是什麼？',
+        '質疑者的不滿，是來自於「排班的不便」，還是對「黑箱作業」的恐懼？'
+      ],
+      後果: [
+        '若郁翔為了避嫌而故意遠離好友，是否會造成「帶人沒帶心」的副作用？',
+        '若這種「關係好就有糖吃」的耳語在台水單位內傳開，對於基層同仁的「公平感受度」與留任心態有何影響？'
+      ],
+      防範: [
+        '針對排班、獎金或任務分配等敏感議題，應如何建立「標準化評分表」或「資訊公開機制」，讓決策透明化以對抗流言？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PP03', 密碼: 'PE009', 大主軸: '人際關係', 議題: '權力與距離', 題號: 3,
+    標題: '林宛蓉：夾縫中的中階主管',
+    內文: '林宛蓉是中階主管，近日接獲上層要求全面推行「民眾線上自主報修登錄系統」，目的是提升數位轉型效率。然而第一線同仁反映民眾操作不熟練，反而增加窗口與現場的解釋成本，造成抱怨升高。林宛蓉理解下屬的辛勞，也認為時機尚未成熟，但若直接反映高層決策不妥，可能被視為抗命或消極。她該如何在兩方之間拿捏立場，既維持溝通又不犧牲團隊士氣？',
+    深度: {
+      同理: [
+        '如果你是宛蓉，在「上層壓力」與「基層哀號」之間，你當下最強烈的情緒是焦慮、無力還是憤怒？',
+        '您認為上層最在意的「核心利益」是數位轉型KPI，還是民眾的使用者體驗？'
+      ],
+      後果: [
+        '若宛蓉採取「息事寧人、強推政策」，短期內完成了數位轉型，但若造成第一線同仁集體反彈或離職，長期對台水的「服務韌性」有何損害？',
+        '這件事若導致民眾在網路上大量留言負評，對台水的「公眾服務責任」形象會造成什麼打擊？'
+      ],
+      防範: [
+        '在推行重大政策前，公司應建立什麼樣的「雙向回饋試辦期」？例如：先由特定單位試行、收集基層困難後再調整系統，以避免由上而下的「硬著陸」？'
+      ]
+    }
+  },
+
+  // ── 人際關係：世代與文化差異 ──
+  {
+    抽籤: 'PG01', 密碼: 'PE010', 大主軸: '人際關係', 議題: '世代與文化差異', 題號: 1,
+    標題: '陳信安：準時下班與責任感的世代衝突',
+    內文: '陳信安是剛進公司的新進人員，下班時間一到就會準時離開。資深同仁私下嘀咕：「新人都沒責任感，才來就計較工時。」主管也開始用不同眼光看待他。陳信安覺得不公平，畢竟他從未拖延工作。',
+    深度: {
+      同理: [
+        '如果您是陳信安，聽到「計較工時」的批評，您當下最強烈的情緒是委屈、憤怒，還是困惑？',
+        '您認為資深同仁心中的「責任感」，具體指的是什麼？是「超時工作」本身，還是對工作的投入程度？'
+      ],
+      後果: [
+        '若陳信安為了符合期待而開始留下加班，卻沒有實質工作可做，這對他的職涯認同感與心理健康會造成什麼影響？',
+        '這種「用留下的時數判斷責任心」的文化，長期會如何阻礙組織的效率文化與人才留任？'
+      ],
+      防範: [
+        '主管應如何建立「以成果為導向」的績效評估標準，讓工作品質而非工時長度成為評核依據？',
+        '新進同仁與資深員工之間，能否透過「期望值對話」機制，讓雙方明確了解對「責任感」的不同定義？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PG02', 密碼: 'PE011', 大主軸: '人際關係', 議題: '世代與文化差異', 題號: 2,
+    標題: '邱雅婷：LINE 訊息與即時回應的世代認知差',
+    內文: '邱雅婷是中年行政人員，習慣在 LINE 群組傳達業務內容，但新進的劉以恩常不回應，僅在必要時才回覆「已知悉」。邱雅婷覺得對方沒禮貌、難合作，劉以恩則認為即時訊息不代表要即時聊天。',
+    深度: {
+      同理: [
+        '如果您是邱雅婷，看到訊息已讀卻長久無回應，您當下內心是擔心對方「沒看到」，還是解讀為「不尊重」？',
+        '如果您是劉以恩，面對頻繁的 LINE 訊息，您覺得「已知悉」的回覆哪裡沒禮貌了？您對「回應」的定義是什麼？'
+      ],
+      後果: [
+        '若雙方對「即時回應」的期待落差未被明確討論，這種誤解累積下去，對跨世代的「協作默契」與「信任基礎」會造成什麼破壞？',
+        '當「溝通習慣」被解讀為「態度問題」，對於年輕員工的心理安全感與融入意願會有什麼衝擊？'
+      ],
+      防範: [
+        '單位是否能建立「數位溝通規範」？例如：緊急事項電話聯繫、一般事項 LINE 24 小時內回覆、非業務時間不強制即時回應等明確規範？',
+        '主管如何在「舊文化習慣」與「新世代工作風格」之間扮演橋接者，讓不同世代的溝通期待能相互理解而非相互指責？'
+      ]
+    }
+  },
+  {
+    抽籤: 'PG03', 密碼: 'PE012', 大主軸: '人際關係', 議題: '世代與文化差異', 題號: 3,
+    標題: '曾承諺：提案遭否決與實務經驗的代溝',
+    內文: '曾承諺提了一個改善內部報修流程的提案，邏輯清楚也有配套建議，但在月會中資深同仁以「目前做法很穩定」為由否決，甚至有人說：「你這是學校學來的東西啦，實務上不適用。」他感到挫折與沮喪。',
+    深度: {
+      同理: [
+        '如果您是承諺，花心思準備的提案被一句「學校學來的」否定，您認為最受傷的是提案本身被拒，還是您的思考能力被輕視？',
+        '您認為資深同仁說「目前做法很穩定」，背後的核心擔憂是什麼？是對改變的風險評估，還是對自己「被取代感」的防衛？'
+      ],
+      後果: [
+        '若這種「資歷決定話語權」的文化持續，組織對內部改善建議的「消化能力」會如何逐漸弱化，進而在數位轉型時代落後？',
+        '若承諺從此不再提案，台水可能會失去哪些來自第一線年輕視角的寶貴改善機會？'
+      ],
+      防範: [
+        '月會是否適合作為「創新提案」的首次發表場合？組織能否設計一個「先小規模試行、再帶數據討論」的提案流程，降低第一次否決的機率？',
+        '資深同仁的實務智慧與新人的理論框架如何結合？能否推動「老帶新共同提案」制度，讓雙方的優勢互補而非對立？'
+      ]
+    }
+  },
+
+  // ── 職場倫理：制度遵守 ──
+  {
+    抽籤: 'WER01', 密碼: 'PE013', 大主軸: '職場倫理', 議題: '制度遵守', 題號: 1,
+    標題: '林佳慧：同僚間的代打卡文化',
+    內文: '林佳慧剛進公司不久，注意到某些同事每天輪流幫彼此打卡，甚至有同事未到現場也出現在打卡紀錄中。某天主管突然宣布將查核出勤紀錄，大家一陣緊張。就在這時，其中一位同事私下找佳慧說：「如果主管問，就說你沒注意到，拜託幫個忙，大家互相一下。」這讓佳慧陷入兩難：她不想破壞同事情誼，但也不想說謊。',
+    深度: {
+      同理: [
+        '如果您是佳慧，面對這種「集體違規」且被要求「互相」時，您內心最大的恐懼是「擔心說謊被抓」還是「擔心被同事孤立」？',
+        '您認為同事口中的「互相」，背後的「核心利益」是為了工作彈性，還是對公司考勤制度的集體蔑視？'
+      ],
+      後果: [
+        '若佳慧選擇「幫忙隱瞞」，萬一未來該位同事在「缺席期間」發生職安意外或法律糾紛，佳慧作為知情不報者，需承擔什麼樣的法律或行政責任？',
+        '這種「虛偽出勤」的文化若在台水蔓延，對於那些「守時守法」的同仁會造成什麼樣的心理不公與士氣損害？'
+      ],
+      防範: [
+        '為了消除「人情壓力」，公司是否應改用更具不可替代性的數位簽到系統（如 GPS 定位或生物辨識），從源頭讓「代打卡」技術上不可行？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WER02', 密碼: 'PE014', 大主軸: '職場倫理', 議題: '制度遵守', 題號: 2,
+    標題: '許文瑞：工程驗收的浮報陷阱',
+    內文: '施工助理許文瑞協助主管處理工程驗收。他發現這次報上去的管件材料數量比實際使用的多，甚至有部分設備根本沒裝上。主管解釋：「這些是留做庫存，以備不時之需。」但許文瑞知道公司規定不能浮報採購，違者要負責任。他是該配合流程？還是據實回報？',
+    深度: {
+      同理: [
+        '當主管用「為了公司運作順暢（備料）」為理由要求您配合時，如果您是文瑞，您會覺得這是一種「實務彈性」還是「職業操守的妥協」？',
+        '您認為主管這樣做的核心動機，真的是為了「公務便利」，還是規避繁瑣的採購程序？'
+      ],
+      後果: [
+        '若文瑞選擇「配合流程」，一旦面臨外部審計或廉政稽核，這份「簽名核對」的紀錄將如何影響他的職業生涯？',
+        '這類「以備不時之需」的浮報若常態化，對台水的「採購誠信度」與「成本控管精度」會造成什麼長期風險？'
+      ],
+      防範: [
+        '除了檢舉，我們能否建立更靈活的「小額耗材緊急採購機制」或「透明庫存盤點 SOP」，讓現場同仁不需要透過「浮報」來解決「備料」問題？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WER03', 密碼: 'PE015', 大主軸: '職場倫理', 議題: '制度遵守', 題號: 3,
+    標題: '陳若薇：公務資產的私用邊界',
+    內文: '行政人員陳若薇使用公司公務手機與朋友聯繫已成習慣，甚至會開熱點給自己筆電追劇。某天資安單位來信通知近期用量異常，要求說明資料使用情況。此時她剛好要申請升等評分，若被記錄可能影響績效。她內心天人交戰：該坦承、還是想辦法掩蓋？',
+    深度: {
+      同理: [
+        '這種「微小的資源私用（如熱點追劇）」，如果您是若薇，您會覺得這只是「小事一件」還是「違反誠信」？',
+        '當「升等機會」與「坦承過錯」發生衝突時，您認為一個人的誠信價值，在您的考量中佔比多少？'
+      ],
+      後果: [
+        '若若薇選擇「想辦法掩蓋」且不幸被資安單位交叉比對識破，這對她的「專業誠信評價」會造成什麼毀滅性的打擊？',
+        '從公司管理角度看，若對「公務資產私用」視而不見，長期會如何瓦解組織的紀律感？'
+      ],
+      防範: [
+        '公司是否應在員工入職或定期訓練中，更明確地定義「公務資產使用邊界」？',
+        '針對流量或資源使用，是否能建立「主動預警機制」（如：流量達 80% 自動提醒），以防同仁在無意識下陷入倫理危機？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WER04', 密碼: 'PE016', 大主軸: '職場倫理', 議題: '制度遵守', 題號: 4,
+    標題: '王柏丞：同仁飲料的公帳報銷',
+    內文: '王柏丞執行外勤回辦公室途中，習慣性地幫自己與部門幾位同仁買飲料，金額不高但他都列入公帳報銷。某次主管無意間發現後提醒：「這算不太合理啦，以後注意。」但並未追究。後來其他同事知道後卻說：「以前都這樣做啊，你是幫大家，大家挺你。」王柏丞該堅持停報，還是繼續配合同儕文化？',
+    深度: {
+      同理: [
+        '如果您是王柏丞，主管說「不合理」卻沒有追究，您當下的心態是「沒事了」還是「懸而未決的不安」？',
+        '「以前都這樣做」這句話，在您聽來是一種安慰、一種壓力，還是一種共犯邀請？'
+      ],
+      後果: [
+        '若王柏丞繼續報銷且日後被稽查，「主管已提醒過」這個紀錄將如何讓他在法律或行政責任上「毫無辯護空間」？',
+        '這種「小額公款習慣性挪用」的文化若在部門蔓延，對公司財務稽核的可信度與整體廉政形象會帶來什麼長期風險？'
+      ],
+      防範: [
+        '公司應如何明確定義「外勤報銷項目」的範圍，讓員工不需要靠「默契」或「慣例」判斷哪些費用可以核銷？',
+        '主管在提醒後選擇不追究，這種「模糊地帶」對於倫理文化的建立有何負面示範效果？應如何強化「提醒即應執行」的管理一致性？'
+      ]
+    }
+  },
+
+  // ── 職場倫理：誠信與紀律 ──
+  {
+    抽籤: 'WEI01', 密碼: 'PE017', 大主軸: '職場倫理', 議題: '誠信與紀律', 題號: 1,
+    標題: '蔡昀蓉：善意代填的誠信陷阱',
+    內文: '服務窗口人員蔡昀蓉遇到一位高齡民眾無法清楚說明資料內容，語言表達也有限。為加快流程，她直接幫對方填完整張申請表。事後卻發現其中有一項錯誤導致業務處理失敗。民眾投訴說是她填錯的，主管要求她提供書面說明。此時，若坦承代填，恐怕面臨處分；若否認，對方也難以舉證……',
+    深度: {
+      同理: [
+        '如果你是昀蓉，當「服務熱忱（好心幫忙）」最後卻演變成「行政疏失（被投訴）」時，你當下最強烈的情緒是委屈、後悔，還是對民眾的憤怒？',
+        '你認為昀蓉在考慮「否認」時，她最想保護的核心利益是個人的績效，還是對「好心沒好報」的心理防衛？'
+      ],
+      後果: [
+        '若昀蓉選擇「否認代填」，雖然短期可能避開處分，但若未來出現錄影證據或民眾堅持對質，對她的「專業誠信評價」會造成什麼毀滅性的打擊？',
+        '「為了方便而違規代填」這類行為若被默許，對於台水對外宣稱的「作業程序正義」會造成什麼長期損害？'
+      ],
+      防範: [
+        '針對高齡或表達不便的民眾，我們能否建立「二方確認制」或「第三方見證 SOP」？',
+        '除了處分，公司應如何宣導，讓同仁理解「依法行政」其實是保護自己免於爭議的盾牌？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEI02', 密碼: 'PE018', 大主軸: '職場倫理', 議題: '誠信與紀律', 題號: 2,
+    標題: '江智偉：數據灌水的轉正危機',
+    內文: '江智偉在區域中心實習時，每週需上報工作量。他因為怕數量太少顯得效率低，便多報幾件「類似案件」。主管大致滿意他的表現，甚至提議他轉正。但他知道一旦被查核資料落差，將嚴重影響信譽。他該維持表面成績，還是主動修正？',
+    深度: {
+      同理: [
+        '在面臨「轉正職」的誘惑與「實務壓力」下，如果你是智偉，你認為這種「微調數據」的行為是職場潛規則，還是不可原諒的欺瞞？',
+        '如果你是智偉的主管，事後發現你是因為「虛假數據」才提拔他，你對他的信任感還能修復嗎？'
+      ],
+      後果: [
+        '若智偉選擇「維持表面成績」直到轉正，這份「誠信汙點」將如何成為他未來職涯中揮之不去的陰影（例如：隨時擔心被稽核、被同儕檢舉）？',
+        '這類「浮報產出」的行為若在實習生群體間傳開，對於台水的人才篩選機制與組織文化會造成什麼負面效應？'
+      ],
+      防範: [
+        '我們能否建立「自動化作業量統計系統」，減少人為填寫的灰色空間？',
+        '主管在評估新人時，除了看「量」，應如何設計「質」的查核（如：抽查案件細節），以防同仁因績效壓力而走捷徑？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEI03', 密碼: 'PE019', 大主軸: '職場倫理', 議題: '誠信與紀律', 題號: 3,
+    標題: '曾思妤：承諾未兌現的客服危機',
+    內文: '客服人員曾思妤接到一位情緒激動的民眾長時間抱怨政策問題。為避免升級，她說：「我會請主管回電處理」，但其實沒轉達。幾天後，該民眾再度來電並表示已錄音。若查核屬實，她將被記申誡。曾思妤開始考慮是否補救還來得及。',
+    深度: {
+      同理: [
+        '如果您是思妤，當初說出「我會請主管回電」的那一刻，您的動機是真心想解決問題，還是只想快速結束這通讓您不舒服的電話？',
+        '面對「錄音已存在」的現實，您當下最強烈的情緒是後悔、恐懼，還是對民眾的憤怒？'
+      ],
+      後果: [
+        '若思妤選擇「不主動補救、等查核結果」，這段時間的心理煎熬與職場表現下滑，對她的整體工作狀態會造成什麼影響？',
+        '若民眾的錄音查核屬實，「謊稱會回電」這個行為除了記申誡，還會如何動搖台水客服品質的公信力？'
+      ],
+      防範: [
+        '在高壓通話中，客服人員常使用「緩兵之計」來應對情緒激動的民眾——公司是否應建立「承諾管控機制」，讓每一個「我會幫您轉達」都有後台紀錄追蹤？',
+        '如何透過教育訓練，讓同仁學會在當下就拒絕無法兌現的承諾，而非事後補救？例如：「我現在無法確認主管的時間，但我可以幫您記錄並排進待處理清單」。'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEI04', 密碼: 'PE020', 大主軸: '職場倫理', 議題: '誠信與紀律', 題號: 4,
+    標題: '周建仁：完工後的零件隱憂',
+    內文: '維修助理周建仁在現場誤裝錯誤零件，回公司後發現問題。他本想補救，但現場已完工無法回頭。他心想：「如果裝錯沒立即出問題，可能也不會被發現。」不過他知道，如果因此導致民眾抱怨，公司會進一步調查。',
+    深度: {
+      同理: [
+        '面對「要回頭重弄（被責備、浪費成本）」與「賭它不會壞（心安理得）」的抉擇，如果你是建仁，你當下內心的掙扎主要來自於對技術的羞愧，還是對責任的逃避？',
+        '你認為建仁若選擇沈默，他背後的動機是「懶惰」，還是對「承認錯誤後果」的過度恐懼？'
+      ],
+      後果: [
+        '若這個「錯誤零件」在兩年後引發大規模爆管或民眾損失，這件事如果上了新聞，對於台水的「施工品質信任度」會造成什麼打擊？',
+        '建仁若因「僥倖」避開這次責任，這對他未來的專業操守與工作紀律會產生什麼樣的「破窗效應」？'
+      ],
+      防範: [
+        '如何建立「施工現場拍照查驗 SOP」或「雙人核對清單」，確保在封場前就能發現錯誤？',
+        '公司是否能營造一種「主動通報錯誤可減輕處分」的文化，以鼓勵同仁在第一時間勇於修正？'
+      ]
+    }
+  },
+
+  // ── 職場倫理：利益衝突 ──
+  {
+    抽籤: 'WEC01', 密碼: 'PE021', 大主軸: '職場倫理', 議題: '利益衝突', 題號: 1,
+    標題: '李彥廷：親戚的催件請求',
+    內文: '李彥廷的表哥要申請新水表，特地打電話請他「幫忙催快點」。李彥廷不負責該區，但剛好認識處理同仁。他知道如果私下關說，對方可能會配合，也能還個人情；但也明白這樣恐違反公司規定。他是否該插手？',
+    深度: {
+      同理: [
+        '如果你是彥廷，面對家族親戚的直接請求，你當下最強烈的情緒是「想幫忙的使命感」還是「怕被拒絕的尷尬感」？',
+        '你認為表哥期待的「核心利益」是申請速度，還是他在家族中展現「朝中有人」的優越感？'
+      ],
+      後果: [
+        '「催快點」看似無害，但若因此排擠到其他按程序申請的民眾權益，一旦被查獲或爆料，如何向大眾合理解釋公平性？',
+        '若彥廷開了這個先例，未來親友間類似的請求接踵而至，他對自己職業尊嚴的掌控力會如何逐次削弱？'
+      ],
+      防範: [
+        '如何建立透明的「申請進度線上查詢系統」，讓所有申辦案都在陽光下運作，從制度面減少人為干預的空間？',
+        '公司應如何教育員工，當面對這類「灰色地帶的人情壓力」時，有一套標準的「婉拒話術」來保護自己？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEC02', 密碼: 'PE022', 大主軸: '職場倫理', 議題: '利益衝突', 題號: 2,
+    標題: '洪珮綺：好友履歷的內舉困境',
+    內文: '人資助理洪珮綺收到自己大學好友的履歷。對方表示非常想進來工作，也承諾會盡力表現。主管也徵詢她是否推薦此人。她一方面想幫朋友，一方面又擔心若錄取後表現不佳，會損害她的專業信譽。',
+    深度: {
+      同理: [
+        '如果您是珮綺，當主管詢問「你認識她，覺得這個人怎麼樣？」時，您感受到的是一種「禮遇信任」，還是一種「無法迴避的壓力」？',
+        '您認為珮綺最在乎的核心利益是朋友情誼，還是她在組織中「公正人資」的專業形象？這兩者真的能兼得嗎？'
+      ],
+      後果: [
+        '若珮綺推薦好友且對方入職後表現不佳，這對珮綺在「人資專業判斷」與「同事信任度」上的影響，會持續多久？',
+        '若珮綺以「迴避利益衝突」為由拒絕評論，好友因此未被錄取，這對兩人友誼的長期影響是什麼？'
+      ],
+      防範: [
+        '公司是否應建立「員工推薦制度」，明確規範當推薦人與應徵者有私人關係時，應如何填報及迴避評分環節，讓推薦行為透明化而非灰色操作？',
+        '珮綺應如何在維持友誼的同時，保持專業誠信？例如：誠實告知朋友「我會依程序辦理，無法給予特別幫助」，並協助朋友了解正式應徵流程。'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEC03', 密碼: 'PE023', 大主軸: '職場倫理', 議題: '利益衝突', 題號: 3,
+    標題: '林宥嘉：親近廠商與品質的抉擇',
+    內文: '林宥嘉是採購負責人之一，與某設備商私交甚好。該廠商近期報價略高，但維護服務品質極佳。另一家報價較低的廠商是新進廠，無實績。他明知若選老朋友可能被質疑有私情，但選新廠也可能埋下後患。',
+    深度: {
+      同理: [
+        '在宥嘉內心，這份掙扎是來自「對老友的情分」，還是來自「對公司供水品質的專業堅持」？',
+        '如果你是宥嘉，當專業判斷與個人關係重疊時，你如何定義這是一個「利益衝突」還是一個「最優決策」？'
+      ],
+      後果: [
+        '若宥嘉最終選擇了老友，即使其服務再好，一旦被同僚或競爭對手舉發，這對於台水的「採購誠信度」與宥嘉個人的「操守評價」會造成什麼打擊？',
+        '若為了避嫌而選了低價新廠，結果導致供水不穩，這對「公共服務責任」造成的長期損害，與採購程序上的清白相比，孰輕孰重？'
+      ],
+      防範: [
+        '除了依賴個人操守，是否能優化「採購評分權重」，將「維修實績」與「過往服務品質」量化，使決策過程更具客觀數據支撐而非個人偏好？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEC04', 密碼: 'PE024', 大主軸: '職場倫理', 議題: '利益衝突', 題號: 4,
+    標題: '王筱涵：個資查詢與友誼界線',
+    內文: '王筱涵的朋友傳訊請她查詢某社區近三個月水費帳單，以便判斷房價是否合理。她知道這筆資料雖不難取得，但屬於住戶個資範疇。若擅查恐違規，若拒絕又可能讓朋友認為她見死不救。',
+    深度: {
+      同理: [
+        '如果你是筱涵，當朋友對你說「只是查一下而已，沒人會知道」時，你內心最恐懼的是「法律風險」還是「被朋友認為見死不救」？',
+        '你認為朋友之所以提出這個要求，是因為他「不了解個資法」還是「試探你在他心中的分量」？'
+      ],
+      後果: [
+        '若筱涵選擇「私下幫忙」，一旦該住戶發現資安異常並追究，筱涵面臨的《個資法》刑責與「丟失公職」的後果，是這份友誼能補償的嗎？',
+        '這類「微小的特權行使」若成為常態，對於台水掌握全國民生數據的「公眾信任度」會造成什麼根本性的瓦解？'
+      ],
+      防範: [
+        '公司資訊系統是否能建立「異常查詢預警機制」（例如：查詢非業務範圍內的特定社區），以技術手段預防同仁因人情誘惑而誤觸紅線？',
+        '如何透過定期訓練，強化同仁對「職務權限與私人生活」的邊界感，明確定義哪些權限是絕對不能跨越的雷區？'
+      ]
+    }
+  },
+
+  // ── 職場倫理：舉發與揭弊 ──
+  {
+    抽籤: 'WEW01', 密碼: 'PE025', 大主軸: '職場倫理', 議題: '舉發與揭弊', 題號: 1,
+    標題: '郭柏翔：主管出勤異常的舉報壓力',
+    內文: '郭柏翔在試用期內就發現主管常讓下屬幫忙打卡，甚至不在現場時也有出勤紀錄。他某天私下跟前輩提起此事，前輩低聲說：「這個主管是上層很挺的，你如果講出來，小心自己反而被找麻煩。」幾天後，公司匿名舉報系統出現相關內容，單位被要求自清。郭柏翔該沉默，還是成為那個「多管閒事的人」？',
+    深度: {
+      同理: [
+        '如果你是柏翔，作為一名試用期新人，面對「知道真相」與「被前輩恐嚇」的夾縫，你內心最恐懼的是丟掉工作，還是被貼上「多管閒事」的標籤？',
+        '你認為前輩口中的「上層很挺」，是真實的現狀，還是組織內為了維持「沈默契約」的一種說法？'
+      ],
+      後果: [
+        '若柏翔在自清程序中選擇「保持沈默」，一旦未來廉政單位交叉比對查出他知情不報，對他的「職涯誠信」會造成什麼長期影響？',
+        '這種「上級違規、下屬掩護」的文化若不打破，對台水內部的「管理紀律」與「公平升遷機制」會造成什麼樣的侵蝕？'
+      ],
+      防範: [
+        '如何建立一個讓基層同仁真正「敢言」的匿名機制？除了系統本身，組織該如何落實「吹哨者保護」，確保檢舉人不被秋後算帳？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEW02', 密碼: 'PE026', 大主軸: '職場倫理', 議題: '舉發與揭弊', 題號: 2,
+    標題: '簡瑀涵：外包商施工偷工減料',
+    內文: '簡瑀涵在現場陪同外包商進行水管更新作業時，發現對方為節省成本未安裝部分配件。她提出質疑，對方回：「我們和你主管熟得很，照這樣搞，你以後不用混了。」她內心明知不對，卻害怕揭露會被孤立甚至阻礙升遷。',
+    深度: {
+      同理: [
+        '面對廠商的直接威脅，如果您是瑀涵，您覺得最無助的是「孤軍奮戰的孤獨感」，還是「對未來職涯被報復的焦慮」？',
+        '您認為廠商之所以敢如此囂張，背後反映了該單位在「政商界線」或「驗收機制」上可能存在什麼樣的破洞？'
+      ],
+      後果: [
+        '若瑀涵選擇「睜一隻眼閉一隻眼」，這些偷工減料的配件在未來幾年若導致漏水或爆管，對台水的「工程品質」與「社會維修成本」會造成多大損失？',
+        '一旦東窗事發，瑀涵作為現場監工人，她在法律上（如：圖利罪、公務員登載不實）需承擔多重的刑事責任？'
+      ],
+      防範: [
+        '除了依賴監工人的道德，是否能推動「施工現場即時影像回傳」或「第三方不定期抽驗制度」，以技術手段減少外包商與承辦人間的「私授空間」？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEW03', 密碼: 'PE027', 大主軸: '職場倫理', 議題: '舉發與揭弊', 題號: 3,
+    標題: '張凱翔：資深同事的「副業」危機',
+    內文: '張凱翔發現資深同事在下班後私下幫人修水管，還自稱「公司人員」收高額費用。該同事對大家都很好，常請飲料、幫忙掩護遲到。他內心糾結：舉報可能傷害團隊氣氛，不舉報又可能損公司聲譽。',
+    深度: {
+      同理: [
+        '如果你是凱翔，面對一個「對團隊有恩（幫忙掩護）」但「違法謀私」的同事，你當下最強烈的情緒是「背叛感」還是「正義感的掙扎」？',
+        '你認為這位同事「對大家很好」的動機，是否可能是一種透過「利益交換」來達成「集體掩蓋」的策略？'
+      ],
+      後果: [
+        '若該同事私下修繕出問題，民眾因其「自稱台水人員」而轉向公司要求賠償，這對台水的「公共信用」與「品牌形象」會造成多大的災難？',
+        '凱翔若選擇不舉報，當未來公司大舉整頓紀律時，他該如何解釋自己長期「知情並享受掩護好處」的共犯嫌疑？'
+      ],
+      防範: [
+        '公司應如何明確界定「私下服務」的紅線？是否應建立一套「對外識別與通報流程」，讓民眾能輕易辨別正職公務與私人行為？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEW04', 密碼: 'PE028', 大主軸: '職場倫理', 議題: '舉發與揭弊', 題號: 4,
+    標題: '陳妤臻：公務車私用的共犯困境',
+    內文: '陳妤臻某次假日借用公司車接送家人就醫，當時覺得情有可原。幾週後人資查帳時發現車輛紀錄異常，要求部門成員說明。她的同事王柏翔知道此事，問她：「你打算怎麼說？要我幫你說你當天有執行任務嗎？」妤臻知道，如果不坦承，可能扯進更多人；但如果承認，可能丟了升遷機會……',
+    深度: {
+      同理: [
+        '如果您是妤臻，當王柏翔說「要我幫你說你當天有任務嗎？」時，您第一個感受是感激、還是驚覺事情正在變得更複雜？',
+        '您認為妤臻當初「情有可原」的判斷，是真的在評估規定的合理性，還是只是在為自己的需求找理由？'
+      ],
+      後果: [
+        '若妤臻接受王柏翔的「善意謊言」，這會讓原本只涉及她一人的行政違規，變成一個有「共謀偽造陳述」的更嚴重法律問題——這個代價值得嗎？',
+        '若妤臻坦承，升遷機會可能受損，但若謊言日後被識破，職涯中的「誠信紀錄」將永久留下污點——哪一個代價對職涯長期影響更大？'
+      ],
+      防範: [
+        '公務車輛管理應如何強化「事前申請、事後核銷」機制，避免同仁在緊急情況下才陷入「借了再說」的違規困境？',
+        '如何建立一種讓同仁「主動坦承小錯可獲寬減」的組織文化，讓第一時間承認比事後被查更值得選擇？'
+      ]
+    }
+  },
+
+  // ── 職場倫理：公眾服務責任 ──
+  {
+    抽籤: 'WEP01', 密碼: 'PE029', 大主軸: '職場倫理', 議題: '公眾服務責任', 題號: 1,
+    標題: '羅婉柔：依法行政與服務態度的衝突',
+    內文: '羅婉柔負責臨櫃處理帳務問題，某天遇到一位民眾長時間抱怨公司政策不合理。她原本保持耐心，但對方情緒激動，她最終回應：「我們也是依法辦事，您這樣講我也沒辦法幫您處理！」幾日後民眾投訴她態度不佳，公司要求書面檢討。她認為自己盡力了，卻被要求負責，內心覺得非常委屈。',
+    深度: {
+      同理: [
+        '如果你是婉柔，在面對重複且無理的抱怨長達 30 分鐘後，你內心的「情緒紅線」會在哪裡？',
+        '「依法辦事」這句話本身沒有錯，但為什麼在民眾耳中會變成一種「官僚的冷漠」？'
+      ],
+      後果: [
+        '若這類投訴頻繁發生，對第一線同仁的「心理健康」與「留職意願」會造成什麼隱形損害？',
+        '這件事如果處理不當，對於台水推動「親民服務」的公共形象目標，會造成什麼樣的阻礙？'
+      ],
+      防範: [
+        '公司是否應建立「情緒高壓緩衝機制」？例如：當民眾情緒過於激動時，可引導至獨立小客廳由主管或資深人員接手？',
+        '針對「高衝突對話」，公司能提供什麼樣的「情緒緩衝語句」SOP（例如：先認可對方的不便，再解釋法規的限制）？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEP02', 密碼: 'PE030', 大主軸: '職場倫理', 議題: '公眾服務責任', 題號: 2,
+    標題: '黃國昌：停水催繳與網路公審壓力',
+    內文: '催繳員黃國昌執行任務時，遇到一戶積欠多期水費的民眾。依規定他需張貼停水預告單，但對方激動指責他「欺負小老百姓」，並拍照上網公審他。主管希望他「處理圓滑一點」，不要引起爭議。他陷入掙扎：堅持職責可能惹禍上身，退讓則恐被視為縱容違規……',
+    深度: {
+      同理: [
+        '如果您是國昌，在執行公務時被手機對著臉拍並大聲責罵，您當下最無助的點是什麼？',
+        '主管要求的「圓滑」具體指的是什麼？您認為這是一種對專業的指導，還是對壓力的閃避？'
+      ],
+      後果: [
+        '若國昌因為害怕公審而選擇「退讓不貼單」，這對於其他守法繳費的民眾是否公平？',
+        '這種「大聲就贏」的風氣若在社會蔓延，對台水的財務債權控管與「法規權威性」會造成什麼長期損害？'
+      ],
+      防範: [
+        '除了要求員工個人「圓滑」，公司能否提供如「配戴式密錄器」或「雙人出勤制度」，以制度力量保護員工不受暴力或網路公審的威脅？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEP03', 密碼: 'PE031', 大主軸: '職場倫理', 議題: '公眾服務責任', 題號: 3,
+    標題: '朱怡如：外勤影片風波與服務程序',
+    內文: '朱怡如外勤時遇到民眾因突發停水而情緒激動，她急於處理現場狀況，未即時安撫對方情緒。對方竟將過程拍成影片上傳網路，留言批評「自來水公司毫無人性化服務」，讓她心理壓力很大。她開始懷疑，是否應改變應對方式，還是堅持按程序辦事。',
+    深度: {
+      同理: [
+        '如果您是怡如，在現場專注解決停水問題卻被拍片批評「沒有人性」，您覺得最委屈的是什麼？是努力不被看見，還是情緒勞動沒有人理解？',
+        '您認為民眾選擇「拍影片上傳」而非繼續溝通，背後的需求是什麼？是要求解決問題，還是要向外界尋求「情緒認同」？'
+      ],
+      後果: [
+        '這支影片在網路上持續發酵，對台水品牌形象造成的「標籤化損害」，與怡如本人遭受的「網路公審心理創傷」，哪一個更難修復？',
+        '若怡如因此改變工作風格、過度在意情緒安撫而延誤實際搶修，對「問題解決效率」與「服務品質」又會帶來什麼反效果？'
+      ],
+      防範: [
+        '公司是否應提供第一線外勤人員「30 秒情緒安撫開場白」的標準化語句訓練？例如：在動手處理前先說「我非常理解您的不便，我現在馬上來處理」——這能同時兼顧效率與同理？',
+        '面對「公民記者」時代，組織應如何訓練員工「在鏡頭前保持專業」，並建立完善的「社群危機應對 SOP」，讓第一線人員在事發後有後援支持而非獨自承擔？'
+      ]
+    }
+  },
+  {
+    抽籤: 'WEP04', 密碼: 'PE032', 大主軸: '職場倫理', 議題: '公眾服務責任', 題號: 4,
+    標題: '杜偉傑：下班後的私人社群與公司形象',
+    內文: '杜偉傑曾在下班後於私人社群平台上與民眾發生爭執，對方在貼文中指責自來水公司效率低落。杜偉傑氣不過，用個人帳號留言反駁，沒想到對方擷取留言內容投訴至公司信箱。主管問他：「即使不是上班時間，你代表的還是公司，你知道嗎？」',
+    深度: {
+      同理: [
+        '如果您是偉傑，看到自家公司在網路上被無端抹黑時，您強烈回擊的動機是「正義感」還是「自尊心」？',
+        '您認同主管所說「下班後仍代表公司」這個觀點嗎？您認為公私界線在公職人員身上應該如何劃分？'
+      ],
+      後果: [
+        '偉傑原本想守護公司名譽，但「用個人帳號爭吵」這種行為，會讓旁觀民眾覺得他是在「專業辯護」還是在「口水戰」？',
+        '這類截圖投訴若常態化，公司內部是否會因此產生「言論限縮」的寒蟬效應，進而影響員工的士氣？'
+      ],
+      防範: [
+        '公司應如何建立一套明確的「社群媒體使用指南」，告知員工在私人平台談論公務時的紅線與保護自己的方式？',
+        '當網路上出現針對台水的誤解時，公司是否能建立更快速的「官方回應機制」，讓員工不需要自己赤膊上陣？'
+      ]
+    }
+  }
+];
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let isTeacher = false;
+let currentQ = null;
+let timerInterval = null;
+let timerSeconds = WAIT_SECONDS;
+let pendingQCode = null;
+let visitedCodes = new Set();
+
+// ════════════════════════════════════════
+// ENTRY
+// ════════════════════════════════════════
+function enterStudent() {
+  isTeacher = false;
+  showMain('forward');
+}
+
+function enterTeacher() {
+  document.getElementById('teacher-modal').classList.add('show');
+  setTimeout(() => document.getElementById('teacher-pw-input').focus(), 120);
+}
+
+function closeTeacherModal() {
+  document.getElementById('teacher-modal').classList.remove('show');
+  document.getElementById('teacher-pw-input').value = '';
+  document.getElementById('teacher-pw-error').classList.remove('show');
+}
+
+function checkTeacherPw() {
+  const val = document.getElementById('teacher-pw-input').value;
+  if (val === TEACHER_PW) {
+    isTeacher = true;
+    closeTeacherModal();
+    showMain('forward');
+  } else {
+    document.getElementById('teacher-pw-error').classList.add('show');
+    document.getElementById('teacher-pw-input').focus();
+  }
+}
+
+// ════════════════════════════════════════
+// MAIN PAGE
+// ════════════════════════════════════════
+function showMain(dir) {
+  showPage('main-page', dir || 'forward');
+  applyModeTheme();
+  buildGrids();
+}
+
+const GRID_MAP = {
+  'pc':  { prefix: 'PC',  grid: 'grid-pc'  },
+  'pe':  { prefix: 'PE',  grid: 'grid-pe'  },
+  'pp':  { prefix: 'PP',  grid: 'grid-pp'  },
+  'pg':  { prefix: 'PG',  grid: 'grid-pg'  },
+  'wer': { prefix: 'WER', grid: 'grid-wer' },
+  'wei': { prefix: 'WEI', grid: 'grid-wei' },
+  'wec': { prefix: 'WEC', grid: 'grid-wec' },
+  'wew': { prefix: 'WEW', grid: 'grid-wew' },
+  'wep': { prefix: 'WEP', grid: 'grid-wep' },
+};
+
+function getCatKey(code) {
+  if (code.startsWith('WER')) return 'wer';
+  if (code.startsWith('WEI')) return 'wei';
+  if (code.startsWith('WEC')) return 'wec';
+  if (code.startsWith('WEW')) return 'wew';
+  if (code.startsWith('WEP')) return 'wep';
+  if (code.startsWith('PC'))  return 'pc';
+  if (code.startsWith('PE'))  return 'pe';
+  if (code.startsWith('PP'))  return 'pp';
+  if (code.startsWith('PG'))  return 'pg';
+  return 'pc';
+}
+
+function buildGrids() {
+  Object.keys(GRID_MAP).forEach(key => {
+    document.getElementById(GRID_MAP[key].grid).innerHTML = '';
+  });
+  QUESTIONS.forEach(q => {
+    const cat = getCatKey(q.抽籤);
+    const grid = document.getElementById(GRID_MAP[cat].grid);
+    const visited = visitedCodes.has(q.抽籤);
+    const btn = document.createElement('button');
+    btn.className = 'q-btn cat-' + cat + (visited ? ' visited' : '');
+    btn.onclick = () => openQModal(q.抽籤);
+    btn.innerHTML = '<div class="q-num">' + q.抽籤 + '</div><div class="q-tag">題 ' + q.題號 + '</div>';
+    grid.appendChild(btn);
+  });
+}
+
+// ════════════════════════════════════════
+// QUESTION PASSWORD MODAL
+// ════════════════════════════════════════
+function openQModal(code) {
+  const q = QUESTIONS.find(x => x.抽籤 === code);
+  if (!q) return;
+  // Teacher mode: skip password, open directly
+  if (isTeacher) {
+    visitedCodes.add(q.抽籤);
+    openQuestion(q);
+    return;
+  }
+  pendingQCode = code;
+  document.getElementById('pw-modal-title').textContent = '🔑 ' + code + ' — 輸入查看密碼';
+  document.getElementById('q-pw-input').value = '';
+  document.getElementById('q-pw-error').classList.remove('show');
+  document.getElementById('pw-modal').classList.add('show');
+  setTimeout(() => document.getElementById('q-pw-input').focus(), 100);
+}
+
+function closePwModal() {
+  document.getElementById('pw-modal').classList.remove('show');
+  pendingQCode = null;
+}
+
+function checkQPw() {
+  const val = document.getElementById('q-pw-input').value.toUpperCase().trim();
+  const q = QUESTIONS.find(x => x.抽籤 === pendingQCode);
+  if (q && val === q.密碼) {
+    closePwModal();
+    visitedCodes.add(q.抽籤);
+    openQuestion(q);
+  } else {
+    document.getElementById('q-pw-error').classList.add('show');
+    document.getElementById('q-pw-input').value = '';
+    document.getElementById('q-pw-input').focus();
+  }
+}
+
+// ════════════════════════════════════════
+// QUESTION PAGE
+// ════════════════════════════════════════
+function openQuestion(q) {
+  currentQ = q;
+  clearTimer();
+
+  document.getElementById('q-header-num').textContent = q.抽籤;
+  document.getElementById('q-header-topic').textContent = q.大主軸 + ' ｜ ' + q.議題;
+  document.getElementById('q-chip-main').textContent = q.大主軸;
+  document.getElementById('q-chip-topic').textContent = q.議題;
+  document.getElementById('q-case-title').textContent = q.標題;
+  document.getElementById('q-body').textContent = q.內文;
+
+  const btn = document.getElementById('deep-btn');
+  const timerWrap = document.getElementById('timer-wrap');
+  const deepPanel = document.getElementById('deep-panel');
+  deepPanel.classList.remove('show');
+  deepPanel.innerHTML = '';
+
+  if (isTeacher) {
+    btn.disabled = false;
+    timerWrap.style.display = 'none';
+    document.getElementById('deep-btn-text').textContent = '查看深度討論題綱';
+  } else {
+    btn.disabled = true;
+    timerWrap.style.display = 'flex';
+    document.getElementById('deep-btn-text').textContent = '深度討論題綱';
+    startTimer();
+  }
+
+  showPage('question-page', 'forward');
+  window.scrollTo(0, 0);
+}
+
+function goBack() {
+  clearTimer();
+  buildGrids();
+  showPage('main-page', 'backward');
+  window.scrollTo(0, 0);
+}
+
+// ════════════════════════════════════════
+// TIMER
+// ════════════════════════════════════════
+function startTimer() {
+  timerSeconds = WAIT_SECONDS;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    timerSeconds--;
+    updateTimerDisplay();
+    if (timerSeconds <= 0) { clearTimer(); unlockDeepBtn(); }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  document.getElementById('timer-num').textContent = m + ':' + String(s).padStart(2,'0');
+  document.getElementById('timer-text').textContent = timerSeconds > 0 ? '解鎖倒數' : '可以解鎖了！';
+  document.getElementById('timer-fill').style.width = (timerSeconds / WAIT_SECONDS * 100) + '%';
+}
+
+function unlockDeepBtn() {
+  const btn = document.getElementById('deep-btn');
+  btn.disabled = false;
+  document.getElementById('timer-wrap').innerHTML =
+    '<span style="color:var(--success);font-weight:700">✅ 深度討論已解鎖，請點擊上方按鈕</span>';
+  btn.style.animation = 'none';
+  setTimeout(() => { btn.style.animation = 'pulse 1.2s ease 3'; }, 10);
+}
+
+function clearTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+// ════════════════════════════════════════
+// DEEP DISCUSSION
+// ════════════════════════════════════════
+function revealDeep() {
+  const panel = document.getElementById('deep-panel');
+  panel.classList.add('show');
+  panel.innerHTML = buildDeepHTML(currentQ);
+  setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+
+function buildDeepHTML(q) {
+  if (!q.深度) {
+    return '<div class="no-deep"><div class="no-deep-icon">📋</div><div class="no-deep-text">本題目目前尚無對應的深度討論題綱<br>請由講師帶領進行開放式討論</div></div>';
+  }
+  var d = q.深度;
+  function secHTML(cls, iconCls, icon, name, en, items) {
+    var qItems = items.map(function(text, i) {
+      return '<div class="deep-q-item"><div class="deep-q-num">' + (i+1) + '</div><div class="deep-q-text">' + text + '</div></div>';
+    }).join('');
+    return '<div class="deep-section ' + cls + '" onclick="toggleSection(this)">' +
+      '<div class="deep-section-header">' +
+        '<div class="deep-section-icon ' + iconCls + '">' + icon + '</div>' +
+        '<div class="deep-section-label">' +
+          '<div class="deep-section-name">' + name + '</div>' +
+          '<div class="deep-section-en">' + en + '</div>' +
+        '</div>' +
+        '<div class="deep-section-arrow">›</div>' +
+      '</div>' +
+      '<div class="deep-section-body sec-' + cls.replace('sec-','') + '">' + qItems + '</div>' +
+    '</div>';
+  }
+  return '<div class="deep-intro">' +
+      '<div class="deep-intro-title">🔍 三階段深度提問</div>' +
+      '<div class="deep-intro-sub">Level Up Questioning ｜ 請依序展開各層次問題，引導討論逐步深化</div>' +
+    '</div>' +
+    secHTML('sec-1','icon-empathy','🤝','同理與辨識','Empathy & Identification', d.同理) +
+    secHTML('sec-2','icon-consequence','⚖️','後果分析','Consequence Analysis', d.後果) +
+    secHTML('sec-3','icon-prevention','🛡️','防範未然','Systemic Prevention', d.防範);
+}
+
+function toggleSection(el) {
+  var isOpen = el.classList.contains('open');
+  document.querySelectorAll('.deep-section').forEach(function(s){ s.classList.remove('open'); });
+  if (!isOpen) el.classList.add('open');
+}
+
+// ════════════════════════════════════════
+// PAGE TRANSITIONS
+// ════════════════════════════════════════
+function showPage(id, dir) {
+  document.querySelectorAll('.page').forEach(function(p){
+    p.classList.remove('active','anim-forward','anim-backward','anim-entry');
+  });
+  var el = document.getElementById(id);
+  el.classList.add('active');
+  if (dir === 'forward')       el.classList.add('anim-forward');
+  else if (dir === 'backward') el.classList.add('anim-backward');
+  else if (dir === 'entry')    el.classList.add('anim-entry');
+}
+
+// ════════════════════════════════════════
+// MODE THEMING  (purple = teacher, blue = student)
+// ════════════════════════════════════════
+var TEACHER_VARS = {
+  '--primary':       '#7c3aed',
+  '--primary-dark':  '#5b21b6',
+  '--primary-light': '#8b5cf6',
+  '--accent':        '#a855f7'
+};
+var STUDENT_VARS = {
+  '--primary':       '#0c5aa6',
+  '--primary-dark':  '#083d72',
+  '--primary-light': '#1a7bd4',
+  '--accent':        '#0097a7'
+};
+
+function applyModeTheme() {
+  var vars = isTeacher ? TEACHER_VARS : STUDENT_VARS;
+  var root = document.documentElement;
+  Object.keys(vars).forEach(function(k){ root.style.setProperty(k, vars[k]); });
+  var badgeText = isTeacher ? '👨‍🏫 教師版' : '👥 學員版';
+  var badgeCls  = 'header-badge' + (isTeacher ? ' badge-teacher' : '');
+  ['main-badge','q-badge'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) { el.textContent = badgeText; el.className = badgeCls; }
+  });
+}
+
+// ════════════════════════════════════════
+// SCROLL-TO-TOP
+// ════════════════════════════════════════
+window.addEventListener('scroll', function() {
+  var btn = document.getElementById('scroll-top-btn');
+  if (btn) btn.classList.toggle('visible', window.scrollY > 300);
+});
+
+// Pulse keyframe (injected dynamically so CSS vars resolve)
+var _s = document.createElement('style');
+_s.textContent = '@keyframes pulse{0%,100%{box-shadow:0 4px 16px rgba(12,90,166,.35);}50%{box-shadow:0 4px 32px rgba(12,90,166,.7),0 0 0 8px rgba(12,90,166,.15);}}';
+document.head.appendChild(_s);
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+(function(){
+  buildGrids();
+  var ep = document.getElementById('entry-page');
+  ep.classList.add('active','anim-entry');
+})();
+</script>
+</body>
+</html>
